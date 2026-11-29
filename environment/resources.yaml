@@ -1,0 +1,75 @@
+# Resource manifest for Harbor evaluation harness.
+# All paths are relative to this directory (environment/).
+schema: weekly-skill.resources/1
+
+skill:
+  name: weekly-skill
+  version: "4.0.0"
+  entrypoint: ../SKILL.md
+
+runtime:
+  python: ">=3.9"
+  required: []
+  recommended:
+    - name: pymupdf
+      why: 12pt-gutter two-column PDF outline extraction, drop-cap recovery, and flagged-page rendering
+      fallback: pdftotext (poppler-utils)
+    - name: pillow
+      why: image handling for OCR when PDF has no text layer
+  optional:
+    - name: reportlab
+      why: runtime synthetic PDF generation in scripts/selftest.py (not required at runtime)
+  system:
+    - name: pdftotext
+      package: poppler-utils
+      why: CLI fallback backend for PDF text extraction
+    - name: tesseract
+      package: tesseract-ocr
+      why: OCR engine for scanned PDF pages without text layers
+
+files:
+  - path: ../SKILL.md
+    kind: skill
+    required: true
+  - path: ../README.md
+    kind: doc
+  - path: ../GITHUB_URL.txt
+    kind: metadata
+    role: public GitHub repository URL for this skill
+  - path: ../scripts/extract_outline.py
+    kind: cli
+    role: layout-aware PDF/MD/TXT section tree, captions, acronyms, and limitation-cue extractor
+  - path: ../scripts/search_source.py
+    kind: cli
+    role: targeted section reader, keyword/regex search, and anchor context inspector
+  - path: ../scripts/verify_notes.py
+    kind: cli
+    role: 6-dimension deterministic note verifier (section order, card fields, anchors, quotes, numbers, dedup)
+  - path: ../scripts/make_result.py
+    kind: cli
+    role: renders notes.md/notes.json, assembles QA-bound result.json, validates output_contract
+  - path: ../scripts/selftest.py
+    kind: test
+    role: 19-suite automated regression & adversarial note verification suite
+  - path: ../scripts/benchmark_compare.py
+    kind: benchmark
+    role: local outline, section, acronym, and limitation-cue benchmark script
+  - path: ../references/field_dictionary.md
+    kind: doc
+  - path: ../references/method.md
+    kind: doc
+  - path: ../references/failure_modes.md
+    kind: doc
+  - path: ../references/benchmark_results.md
+    kind: benchmark
+  - path: ../examples/minimal_example.md
+    kind: example
+
+assets:
+  binary: []
+  note: All bundled files are UTF-8 text; zero binary assets shipped.
+
+invocation:
+  probe: "python3 scripts/extract_outline.py --probe"
+  extract: "python3 scripts/extract_outline.py <INPUT_FILE> --out /app/work/outline"
+  selftest: "python3 scripts/selftest.py"
