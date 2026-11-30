@@ -237,7 +237,18 @@ def verify(outline: dict, notes: dict) -> dict:
                                "unsupported_numbers": bad_nums,
                                "detail": f"quote contains numbers {bad_nums} not matching block {anc}"})
                 continue
-            if qn not in tn:
+            pre_b = r"(?<![a-z0-9.])" if qn[0].isdigit() else r"(?<![a-z0-9])"
+            post_b = r"(?![a-z0-9]|\.\d)" if qn[-1].isdigit() else r"(?![a-z0-9])"
+            wb_ok = bool(qn) and (
+                re.search(rf"{pre_b}{re.escape(qn)}{post_b}", tn) is not None
+                if (qn[0].isalnum() and qn[-1].isalnum())
+                else qn in tn
+            )
+            if not wb_ok:
+                if qn in tn:
+                    errors.append({"code": "quote_mismatch", "location": loc, "anchor": anc,
+                                   "detail": f"quote trims word or numeric boundary (e.g. '5 mg' inside '15 mg') in {anc}"})
+                    continue
                 ratio = best_window_ratio(qn, tn)
                 missing_w = sorted(content_words(quote) - content_words(blk["text"]))
                 if ratio < 0.96 or missing_w:

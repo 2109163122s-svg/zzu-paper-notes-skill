@@ -234,6 +234,10 @@ def main():
         json.dump({"case_id": "notes-002", "output_contract": {"paper_card": "dict", "notes": "str"}},
                   open(case_bad, "w", encoding="utf-8"))
         run([sys.executable, os.path.join(SCRIPTS, "make_result.py"), "init", "--case", case_bad, "--out", res_bad])
+        bd = json.load(open(res_bad, encoding="utf-8"))
+        assert bd["notes"] == "" and bd["paper_card"] == {}
+        bd["notes"] = None
+        json.dump(bd, open(res_bad, "w", encoding="utf-8"))
         val_bad = json.loads(run([sys.executable, os.path.join(SCRIPTS, "make_result.py"), "validate", "--case", case_bad, "--result", res_bad], expect_rc=1))
         assert val_bad["valid"] is False and any("'notes'" in e for e in val_bad["errors"]), val_bad
 
@@ -281,7 +285,39 @@ def main():
         bio_rep = json.loads(run([sys.executable, os.path.join(SCRIPTS, "verify_notes.py"), outline_json, good_bio_p, "--strict"]))
         assert bio_rep["all_passed"] is True, bio_rep
 
-    print("ALL 19 STRUCTURED NOTES REGRESSION & ADVERSARIAL SUITES PASSED!")
+        # 20. Reverse numeric boundary trap: '5 mg/kg' MUST NOT match inside '15 mg/kg'
+        wb_out = copy.deepcopy(outline)
+        for b in wb_out["blocks"]:
+            if "5 mg/kg" in b["text"]:
+                b["text"] = b["text"].replace("5 mg/kg", "15 mg/kg")
+        wb_out_p = os.path.join(td, "wb_out.json")
+        json.dump(wb_out, open(wb_out_p, "w", encoding="utf-8"), ensure_ascii=False)
+        wb_rep = json.loads(run([sys.executable, os.path.join(SCRIPTS, "verify_notes.py"), wb_out_p, good_bio_p, "--strict"], expect_rc=1))
+        assert any(e["code"] in ("number_unsupported", "quote_mismatch") for e in wb_rep["errors"]), wb_rep
+
+        # 21. init zero-null coerce_by_type, unseen contract keys -> unanswered_parts, artifacts[] & 4-state checks
+        case_u = os.path.join(td, "case_u.json")
+        json.dump({"case_id": "notes-u", "output_contract": {"paper_card": "dict", "zzz_list": "array", "zzz_num": "number"}}, open(case_u, "w", encoding="utf-8"))
+        res_u_init = os.path.join(td, "u_out", "result.json")
+        run([sys.executable, os.path.join(SCRIPTS, "make_result.py"), "init", "--case", case_u, "--out", res_u_init])
+        u_init_d = json.load(open(res_u_init, encoding="utf-8"))
+        assert u_init_d["zzz_list"] == [] and u_init_d["zzz_num"] == 0.0
+        qa_bio_p = os.path.join(td, "qa_bio.json")
+        json.dump(bio_rep, open(qa_bio_p, "w", encoding="utf-8"))
+        run([sys.executable, os.path.join(SCRIPTS, "make_result.py"), "finalize", "--case", case_u, "--outline", outline_json, "--notes", good_bio_p, "--qa", qa_bio_p, "--out", res_u_init])
+        u_fin = json.load(open(res_u_init, encoding="utf-8"))
+        assert u_fin["status"] == "partial" and "zzz_list" in u_fin["unanswered_parts"]
+        assert isinstance(u_fin["artifacts"], list) and u_fin["artifacts"][0]["name"] == "result.json"
+        assert len(u_fin["verification"]["checks"]) == 6
+
+        # 22. examples/result.example.json schema sync guard
+        ex_p = os.path.join(os.path.dirname(SCRIPTS), "examples", "result.example.json")
+        if os.path.exists(ex_p):
+            ex_d = json.load(open(ex_p, encoding="utf-8"))
+            assert "_example_notice" in ex_d and ex_d["artifacts"][0]["name"] == "result.json"
+            assert {c["name"] for c in ex_d["verification"]["checks"]} == {c["name"] for c in u_fin["verification"]["checks"]}
+
+    print("ALL 22 STRUCTURED NOTES REGRESSION & ADVERSARIAL SUITES PASSED!")
     return 0
 
 

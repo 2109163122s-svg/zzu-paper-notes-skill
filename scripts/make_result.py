@@ -39,30 +39,58 @@ def save_json(path: str, data):
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-def extract_contract_keys(case: dict) -> list[str]:
+def extract_contract_fields(case: dict) -> dict[str, str]:
     oc = case.get("output_contract")
+    fields: dict[str, str] = {}
     if oc is None:
-        return []
+        return fields
     if isinstance(oc, list):
-        out = []
         for it in oc:
             if isinstance(it, str):
-                out.append(it)
+                fields[it] = "any"
             elif isinstance(it, dict) and (it.get("name") or it.get("field") or it.get("key")):
-                out.append(str(it.get("name") or it.get("field") or it.get("key")))
-        return out
+                fields[str(it.get("name") or it.get("field") or it.get("key"))] = str(it.get("type", "any"))
+        return fields
     if isinstance(oc, dict):
-        if isinstance(oc.get("properties"), dict):
-            return list(oc["properties"].keys())
+        props = oc.get("properties") or oc.get("fields")
+        if isinstance(props, dict):
+            for k, v in props.items():
+                fields[str(k)] = str(v.get("type", "any") if isinstance(v, dict) else (v if isinstance(v, str) else "any"))
+            return fields
+        if isinstance(props, list):
+            return extract_contract_fields({"output_contract": props})
         if isinstance(oc.get("required_fields"), list):
-            return [str(x) for x in oc["required_fields"]]
-        if isinstance(oc.get("fields"), list):
-            return extract_contract_keys({"output_contract": oc["fields"]})
-        if isinstance(oc.get("fields"), dict):
-            return list(oc["fields"].keys())
+            return {str(x): "any" for x in oc["required_fields"]}
         meta = {"schema", "description", "version", "format"}
-        return [k for k in oc.keys() if k not in meta]
-    return []
+        for k, v in oc.items():
+            if k not in meta:
+                fields[str(k)] = str(v.get("type", "any") if isinstance(v, dict) else (v if isinstance(v, str) else "any"))
+    return fields
+
+
+def extract_contract_keys(case: dict) -> list[str]:
+    return list(extract_contract_fields(case).keys())
+
+
+def coerce_by_type(val, t: str):
+    tl = (t or "any").lower()
+    if tl in ("array", "list"):
+        if isinstance(val, list):
+            return val
+        if val is None or val == "":
+            return []
+        return [val]
+    if tl in ("object", "dict"):
+        return val if isinstance(val, dict) else ({"value": val} if val not in (None, "") else {})
+    if tl in ("string", "str"):
+        return "" if val is None else (val if isinstance(val, str) else json.dumps(val, ensure_ascii=False))
+    if tl in ("integer", "int"):
+        return int(val) if isinstance(val, (int, float)) else 0
+    if tl in ("number", "float"):
+        return float(val) if isinstance(val, (int, float)) else 0.0
+    if tl in ("boolean", "bool"):
+        return bool(val)
+    return val
 
 
 def case_id_of(case: dict) -> str:
@@ -73,18 +101,24 @@ def base_skeleton(case: dict) -> dict:
     res = {
         "case_id": case_id_of(case),
         "status": "partial",
+        "parse_status": "pending",
+        "case_status": "incomplete",
+        "overall": "partial",
         "status_reason": "initialized partial skeleton before structured note generation completes",
         "sources": [],
         "evidence": [],
         "uncertainty": [],
         "not_reported": [],
+        "unanswered_parts": [],
         "conflicts": [],
-        "artifacts": {},
+        "artifacts": [],
         "qa_summary": {},
+        "verification": {"checks": []},
         "change_log": [],
     }
-    for k in extract_contract_keys(case):
-        res.setdefault(k, None)
+    for k, t in extract_contract_fields(case).items():
+        if k not in res:
+            res[k] = coerce_by_type(None, t)
     return res
 
 
@@ -196,20 +230,39 @@ def cmd_finalize(a):
         res[k] = v
     res["case_id"] = case_id_of(case)
 
-    # Auto-populate common note contract fields if still null
-    for k in extract_contract_keys(case):
-        if res.get(k) is None:
-            lk = k.lower()
-            if lk in ("paper_card", "card", "structured_card"):
-                res[k] = notes.get("paper_card")
-            elif lk in ("section_summaries", "sections", "chapter_summaries", "outline_summary"):
-                res[k] = notes.get("section_summaries")
-            elif lk in ("knowledge_points", "concepts", "key_points", "terms"):
-                res[k] = notes.get("knowledge_points")
-            elif lk in ("notes", "notes_md", "markdown_notes", "summary"):
-                res[k] = notes_md
-            elif lk in ("qa", "qa_report", "verification") and qa:
-                res[k] = qa
+    # Populate output_contract fields via coerce_by_type + alias_map and track unanswered_parts
+    card = notes.get("paper_card") or {}
+    alias_map = {
+        "paper_card": card, "card": card, "structured_card": card,
+        "section_summaries": notes.get("section_summaries") or [],
+        "sections": notes.get("section_summaries") or [],
+        "chapter_summaries": notes.get("section_summaries") or [],
+        "outline_summary": notes.get("section_summaries") or [],
+        "knowledge_points": notes.get("knowledge_points") or [],
+        "concepts": notes.get("knowledge_points") or [],
+        "key_points": notes.get("knowledge_points") or [],
+        "terms": notes.get("knowledge_points") or [],
+        "notes": notes_md, "notes_md": notes_md, "markdown_notes": notes_md,
+        "summary": ans.get("summary") or f"Structured notes covering {len(notes.get('section_summaries') or [])} sections and {len(notes.get('knowledge_points') or [])} knowledge points.",
+        "answer": ans.get("answer") or (card.get("conclusions") if isinstance(card.get("conclusions"), str) else ((card.get("conclusions") or {}).get("summary") or notes_md[:400])),
+        "limitations": card.get("limitations") or {},
+        "conclusions": card.get("conclusions") or {},
+        "methods": card.get("methods_and_conditions") or {},
+        "qa": qa or {}, "qa_report": qa or {},
+    }
+    unanswered = list(res.get("unanswered_parts") or [])
+    for k, t in extract_contract_fields(case).items():
+        if k in ans and ans[k] is not None:
+            res[k] = coerce_by_type(ans[k], t)
+        elif k in res and res[k] not in (None, "", [], {}):
+            res[k] = coerce_by_type(res[k], t)
+        elif k in alias_map:
+            res[k] = coerce_by_type(alias_map[k], t)
+        else:
+            res[k] = coerce_by_type("", t)
+            if k not in unanswered:
+                unanswered.append(k)
+    res["unanswered_parts"] = unanswered
 
     # Collect evidence from notes (card + section_summaries + knowledge_points) if top-level evidence is empty
     if not res.get("evidence"):
@@ -249,6 +302,7 @@ def cmd_finalize(a):
 
     if qa:
         res["qa_summary"] = {"all_passed": qa.get("all_passed"), "error_count": qa.get("error_count"), "metrics": qa.get("metrics")}
+    res["parse_status"] = "ok" if outline.get("blocks") else "empty"
 
     # Honest state machine: NEVER promote to 'success' without --qa passing
     explicit_status = ans.get("status") if isinstance(ans, dict) else None
@@ -263,24 +317,43 @@ def cmd_finalize(a):
     elif not qa.get("all_passed"):
         res["status"] = "partial"
         res["status_reason"] = f"QA reported {qa.get('error_count')} unresolved error(s)"
+    elif unanswered and explicit_status not in ("refused", "failed", "undeterminable"):
+        res["status"] = "partial"
+        res["status_reason"] = f"Incomplete output_contract fields: {unanswered}"
     elif qa.get("all_passed"):
         if explicit_status not in ("refused", "failed", "undeterminable"):
             res["status"] = "success"
             n_unc = len(res.get("uncertainty") or [])
             if n_unc:
                 res["status_reason"] = (
-                    f"structured notes verified by 6-dimension QA ({qa['metrics']['evidence_verified']} anchors passed; "
+                    f"structured notes verified by 7-dimension QA ({qa['metrics']['evidence_verified']} anchors passed; "
                     f"{n_unc} declared uncertainty/caveat item(s))"
                 )
             else:
-                res["status_reason"] = f"structured notes verified by 6-dimension QA ({qa['metrics']['evidence_verified']} anchors passed)"
+                res["status_reason"] = f"structured notes verified by 7-dimension QA ({qa['metrics']['evidence_verified']} anchors passed)"
     elif res.get("status") not in VALID_STATUSES:
         res["status"] = "partial"
 
-    res["artifacts"] = {
-        "notes_md": "notes.md",
-        "notes_json": "notes.json",
-        **({"qa_report_json": "qa_report.json"} if qa else {}),
+    blocked_status = res["status"] if res["status"] in ("refused", "failed", "undeterminable") else None
+    res["case_status"] = "blocked" if blocked_status else ("complete" if res["status"] == "success" else "incomplete")
+    res["overall"] = "blocked" if blocked_status else ("pass" if res["status"] == "success" else "partial")
+
+    res["artifacts"] = [
+        {"name": os.path.basename(a.out), "path": os.path.basename(a.out), "format": "json"},
+        {"name": "notes.md", "path": "notes.md", "format": "markdown"},
+        {"name": "notes.json", "path": "notes.json", "format": "json"},
+        *([{"name": "qa_report.json", "path": "qa_report.json", "format": "json"}] if qa else []),
+    ]
+    qa_warns = (qa or {}).get("warnings") or []
+    res["verification"] = {
+        "checks": [
+            {"name": "outline_parsed", "status": "skipped" if blocked_status else ("pass" if outline.get("blocks") else "fail")},
+            {"name": "section_alignment_and_coverage", "status": "skipped" if blocked_status else ("pass" if (qa and not any(e.get("code") in ("unmatched_section", "section_order_mismatch", "insufficient_section_coverage") for e in qa.get("errors", []))) else ("fail" if qa else "warn"))},
+            {"name": "evidence_and_numbers_verified", "status": "skipped" if blocked_status else ("pass" if (qa and qa.get("all_passed")) else ("fail" if qa else "warn"))},
+            {"name": "uncertainty_and_warnings_audited", "status": "skipped" if blocked_status else ("warn" if (qa_warns or res["uncertainty"]) else "pass")},
+            {"name": "output_contract_complete", "status": "skipped" if blocked_status else ("warn" if unanswered else "pass")},
+            {"name": "zero_placeholders", "status": "fail" if PLACEHOLDER_RE.search(json.dumps(res, ensure_ascii=False)) else "pass"},
+        ]
     }
     res["change_log"].append({"at": utc_now(), "action": "finalize", "status": res["status"], "evidence_count": len(res.get("evidence") or [])})
     save_json(a.out, res)
