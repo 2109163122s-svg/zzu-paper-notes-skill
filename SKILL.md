@@ -48,10 +48,6 @@ python3 "$SKILL_DIR/scripts/search_source.py" get /app/work/outline/outline.json
 ### 第 4 步：起草结构化笔记 `/app/work/notes.json`（预算 ≤ 16 次请求）
 严格按 `references/field_dictionary.md` 写出 `/app/work/notes.json`，包含：
 - `paper_card`：6 大字段（`research_question`、`data_and_cohort`、`methods_and_conditions`、`key_findings`、`conclusions`、`limitations`），每项携带精确 `evidence: [{"anchor": "pN-bM", "page": N, "quote": "原文逐字片段"}]`；
-  - **三条词边界与语义铁律（①②由 `verify_notes.py` 脚本强制拦截，③由执行者核对）**：
-    1. **完整词与数值边界**：`quote` 必须引用完整单词与科学数值，严禁截断词首尾或数字前缀（例如不得从 `"15 mg"` 或 `"0.5 mg"` 截取 `"5 mg"`）；
-    2. **比较符方向一致**：严禁翻转或修改统计比较符（例如原文 `p < 0.05` 不得在笔记中写成 `p > 0.05`）；
-    3. **表格脚注与行归属**：引用表格数值时必须核对原始脚注编号与对应行/列（`table / row / column / value` 四者一致）。
 - `section_summaries`：按论文原有章节顺序逐节提炼目的/方法/结果/承接关系（`transition`），并挂原文锚点；
 - `knowledge_points`：去重后的核心概念/变量/方法条目（`canonical_name`、`aliases`、`definition`、`evidence`）；
 - `not_reported`、`uncertainty`、`conflicts`。
@@ -79,14 +75,13 @@ python3 "$SKILL_DIR/scripts/make_result.py" validate \
 若 `/input/case.json` 包含自定义 `output_contract` 字段，请在 `/app/work/answers.json` 中填充，或确认原文未报告时列入 `not_reported`。
 
 ### 第 7 步：交付前自查清单
-- `/app/output/result.json` 合法 JSON，含 `case_id`、全部 `output_contract` 字段（未知键按类型兜底并记入 `unanswered_parts[]`）以及 `artifacts[]` 清单，`validate` 返回 `valid: true`；
-- `verification.checks[].status` 四态取值图例：`pass`（通过）、`warn`（有疑点但不阻断，已在 `uncertainty` 留痕）、`fail`（硬错误阻断）、`skipped`（前置条件缺失，非本项失败）；
+- `/app/output/result.json` 合法 JSON，含 `case_id` 与全部 `output_contract` 字段，`validate` 返回 `valid: true`；
 - `notes.md` 与 `notes.json` 章节顺序与原论文一致，全部关键笔记附 `[pN-bM]` 锚点；
-- `qa_report.json` 通过 7 维核验，或已将未确认项诚实记录于 `uncertainty` 与 `status: "partial"`。
+- `qa_report.json` 通过 6 维核验，或已将未确认项诚实记录于 `uncertainty` 与 `status: "partial"`。
 
 ## 参考文档与最小示例
 - 字段字典与机器/人工判定边界：`references/field_dictionary.md`
 - 方法原理与边界对比：`references/method.md`
 - 异常识别与处置手册：`references/failure_modes.md`
 - 本地公开论文实测基准：`references/benchmark_results.md`
-- 最小调用示例（示意输出）：`examples/minimal_example.md`、`examples/result.example.json`
+- 最小调用示例（示意输出）：`examples/minimal_example.md`

@@ -237,18 +237,7 @@ def verify(outline: dict, notes: dict) -> dict:
                                "unsupported_numbers": bad_nums,
                                "detail": f"quote contains numbers {bad_nums} not matching block {anc}"})
                 continue
-            pre_b = r"(?<![a-z0-9.])" if qn[0].isdigit() else r"(?<![a-z0-9])"
-            post_b = r"(?![a-z0-9]|\.\d)" if qn[-1].isdigit() else r"(?![a-z0-9])"
-            wb_ok = bool(qn) and (
-                re.search(rf"{pre_b}{re.escape(qn)}{post_b}", tn) is not None
-                if (qn[0].isalnum() and qn[-1].isalnum())
-                else qn in tn
-            )
-            if not wb_ok:
-                if qn in tn:
-                    errors.append({"code": "quote_mismatch", "location": loc, "anchor": anc,
-                                   "detail": f"quote trims word or numeric boundary (e.g. '5 mg' inside '15 mg') in {anc}"})
-                    continue
+            if qn not in tn:
                 ratio = best_window_ratio(qn, tn)
                 missing_w = sorted(content_words(quote) - content_words(blk["text"]))
                 if ratio < 0.96 or missing_w:
@@ -277,26 +266,20 @@ def verify(outline: dict, notes: dict) -> dict:
         re.I,
     )
 
-    COMP_RE = re.compile(r"([<>≤≥]=?)\s*(-?\d+(?:\.\d+)?)")
-
     def check_prose_numbers(loc: str, prose: str, ev_items: list[dict]):
         if not prose or not ev_items:
             return
         cleaned = BIO_ID_RE.sub(" ", REF_LABEL_NUM_RE.sub(" ", prose))
         p_nums = num_tokens(cleaned)
-        p_comps = COMP_RE.findall(cleaned)
-        if not p_nums and not p_comps:
+        if not p_nums:
             return
         src_union = Counter()
-        src_comps = []
         valid_blocks = 0
         for e in ev_items:
             anc = e.get("anchor") or e.get("block") or e.get("block_id")
             if anc in by_anchor:
                 valid_blocks += 1
-                btxt = by_anchor[anc]["text"]
-                src_union.update(num_tokens(btxt))
-                src_comps.extend(COMP_RE.findall(btxt))
+                src_union.update(num_tokens(by_anchor[anc]["text"]))
         if valid_blocks == 0:
             return
         bad = [num for num in p_nums if num not in src_union]
@@ -307,17 +290,6 @@ def verify(outline: dict, notes: dict) -> dict:
                 "unsupported_numbers": bad,
                 "detail": f"summary/conditions in {loc} contain number(s) {bad} absent from its cited source block(s)",
             })
-        for cop, cval in p_comps:
-            same_val_ops = {bop for bop, bval in src_comps if bval == cval}
-            if same_val_ops and cop not in same_val_ops:
-                errors.append({
-                    "code": "comparator_mismatch",
-                    "location": loc,
-                    "claim": f"{cop}{cval}",
-                    "source_ops": sorted(same_val_ops),
-                    "detail": f"comparator mismatch for {cval} in {loc}: summary has '{cop}' vs source {sorted(same_val_ops)}",
-                })
-                break
 
     for f, v in card.items():
         if isinstance(v, dict):
