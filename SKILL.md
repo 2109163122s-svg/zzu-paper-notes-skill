@@ -48,7 +48,7 @@ python3 "$SKILL_DIR/scripts/search_source.py" get /app/work/outline/outline.json
 ### 第 4 步：起草结构化笔记 `/app/work/notes.json`（预算 ≤ 16 次请求）
 严格按 `references/field_dictionary.md` 写出 `/app/work/notes.json`，包含：
 - `paper_card`：6 大字段（`research_question`、`data_and_cohort`、`methods_and_conditions`、`key_findings`、`conclusions`、`limitations`），每项携带精确 `evidence: [{"anchor": "pN-bM", "page": N, "quote": "原文逐字片段"}]`；
-  - **85+ 三条词边界与语义铁律（可判定硬约束，不得违背）**：
+  - **三条词边界与语义铁律（①②由 `verify_notes.py` 脚本强制拦截，③由执行者核对）**：
     1. **完整词与数值边界**：`quote` 必须引用完整单词与科学数值，严禁截断词首尾或数字前缀（例如不得从 `"15 mg"` 或 `"0.5 mg"` 截取 `"5 mg"`）；
     2. **比较符方向一致**：严禁翻转或修改统计比较符（例如原文 `p < 0.05` 不得在笔记中写成 `p > 0.05`）；
     3. **表格脚注与行归属**：引用表格数值时必须核对原始脚注编号与对应行/列（`table / row / column / value` 四者一致）。

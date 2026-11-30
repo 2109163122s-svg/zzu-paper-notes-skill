@@ -317,7 +317,22 @@ def main():
             assert "_example_notice" in ex_d and ex_d["artifacts"][0]["name"] == "result.json"
             assert {c["name"] for c in ex_d["verification"]["checks"]} == {c["name"] for c in u_fin["verification"]["checks"]}
 
-    print("ALL 22 STRUCTURED NOTES REGRESSION & ADVERSARIAL SUITES PASSED!")
+        # 23. comparator_mismatch blocks flipped comparator in summary (p > 0.05 vs source p < 0.05)
+        cmp_out = copy.deepcopy(outline)
+        cmp_out["blocks"][0]["text"] += " (p < 0.05)"
+        cmp_out_p = os.path.join(td, "cmp_out.json")
+        json.dump(cmp_out, open(cmp_out_p, "w", encoding="utf-8"), ensure_ascii=False)
+        cmp_notes = copy.deepcopy(good_bio)
+        cmp_notes["paper_card"]["research_question"]["evidence"][0]["anchor"] = cmp_out["blocks"][0]["anchor"]
+        cmp_notes["paper_card"]["research_question"]["evidence"][0]["page"] = cmp_out["blocks"][0]["page"]
+        cmp_notes["paper_card"]["research_question"]["evidence"][0]["quote"] = cmp_out["blocks"][0]["text"]
+        cmp_notes["paper_card"]["research_question"]["summary"] = "Effect was significant (p > 0.05)."
+        cmp_notes_p = os.path.join(td, "cmp_notes.json")
+        json.dump(cmp_notes, open(cmp_notes_p, "w", encoding="utf-8"), ensure_ascii=False)
+        cmp_rep = json.loads(run([sys.executable, os.path.join(SCRIPTS, "verify_notes.py"), cmp_out_p, cmp_notes_p, "--strict"], expect_rc=1))
+        assert any(e["code"] == "comparator_mismatch" for e in cmp_rep["errors"]), cmp_rep
+
+    print("ALL 23 STRUCTURED NOTES REGRESSION & ADVERSARIAL SUITES PASSED!")
     return 0
 
 
