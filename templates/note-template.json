@@ -1,0 +1,142 @@
+{
+  "case_id": "<copy_exact_case_id_from_input_case_json>",
+  "status": "success",
+  "paper_metadata": {
+    "source_path": "<actual_input_filename>",
+    "source_sha256": "<64_hex_sha256_from_scaffold>",
+    "source_format": "pdf_parsed_json | publisher_paragraph_json | jats_xml | docx | markdown_text",
+    "page_basis": "physical_pdf_page_1_based | publisher_reported_page | unpaginated",
+    "title": "<exact_paper_title_from_source>",
+    "doi": "<doi_or_null>",
+    "year": null,
+    "authors": []
+  },
+  "paper_card": {
+    "research_question": {
+      "state": "reported",
+      "summary": "<core research problem, gap, or hypothesis stated by the authors>",
+      "conditions_or_scope": "<target regime, system, or phenomenon>",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 1,
+          "section_id": "sec-01",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    },
+    "data_and_materials": {
+      "state": "reported",
+      "summary": "<datasets, chemical/biological samples, sample counts (N), denominators, splits, or purity>",
+      "conditions_or_scope": "<cohort inclusion criteria, dataset version, or synthesis batch count>",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 1,
+          "section_id": "sec-02",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    },
+    "methodology_and_conditions": {
+      "state": "reported",
+      "summary": "<experimental setup, computational protocol, model architecture, and baseline comparison setup>",
+      "conditions_or_scope": "<exact operating parameters, temperature/pressure/time intervals, hyperparameters, random seeds>",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 1,
+          "section_id": "sec-02",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    },
+    "key_findings": {
+      "state": "reported",
+      "summary": "<primary quantitative and qualitative results with units, error bars, p-values, and baseline deltas>",
+      "conditions_or_scope": "<exact regime and denominator under which these results were measured>",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 1,
+          "section_id": "sec-03",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    },
+    "premises_and_assumptions": {
+      "state": "reported",
+      "summary": "<essential prerequisites, pre-treatments, or theoretical assumptions required for the findings to hold>",
+      "conditions_or_scope": "<what happens if the premise is violated>",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 1,
+          "section_id": "sec-03",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    },
+    "limitations_and_scope": {
+      "state": "reported",
+      "summary": "<author-reported limitations, failure modes, and untested boundary conditions>",
+      "conditions_or_scope": "<upper/lower operational bounds or out-of-scope scenarios>",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 2,
+          "section_id": "sec-04",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    }
+  },
+  "section_notes": [
+    {
+      "section_id": "sec-01",
+      "section_title": "<original_section_heading>",
+      "argument_role": "<how this section advances the paper's argument and connects to adjacent sections>",
+      "purpose": "<specific objective of this section>",
+      "methods_and_conditions": "<methods, parameters, or analytical setup introduced in this section>",
+      "findings": "<results or claims established in this section>",
+      "limitations_or_open_issues": "<caveats or open questions deferred to later sections>",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 1,
+          "section_id": "sec-01",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    }
+  ],
+  "knowledge_points": [
+    {
+      "id": "kp-01",
+      "category": "concept | variable | method | dataset | finding | limitation",
+      "canonical_term": "<normalized primary term>",
+      "aliases": [
+        "<abbreviation_or_synonym>"
+      ],
+      "statement": "<concise definition or quantitative claim grounded in the paper>",
+      "condition_or_scope": "<applicability regime, units, or sample denominator>",
+      "verification_mode": "machine_verified_quote | requires_human_confirmation",
+      "evidence_anchors": [
+        {
+          "anchor_id": "<exact_anchor_id_from_scaffold>",
+          "page": 1,
+          "section_id": "sec-01",
+          "quote": "<verbatim_substring_from_anchor_text>"
+        }
+      ]
+    }
+  ],
+  "uncertainty_and_gaps": [
+    {
+      "kind": "not_reported | unreadable | missing_material | conflicting | visual_figure_boundary",
+      "target": "<field_or_parameter_name>",
+      "detail": "<precise explanation of what is missing, unreadable, or conflicting and which sections were searched>",
+      "human_action": "<recommended human verification action>"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "case_id": "synthetic-notes-example-01",
+  "synthetic_example_only": true,
+  "note": "Illustrative interface example only; not an official platform evaluation case or paper result.",
+  "task_summary": "Summarize a synthetic two-page catalytic conversion paper into a standardized six-slot paper card, section-aligned notes, and deduplicated knowledge points with verbatim anchors.",
+  "output_contract": {
+    "type": "object",
+    "required": [
+      "case_id",
+      "status",
+      "paper_metadata",
+      "paper_card",
+      "section_notes",
+      "knowledge_points",
+      "uncertainty_and_gaps"
+    ],
+    "properties": {
+      "case_id": {
+        "type": "string",
+        "const": "synthetic-notes-example-01"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "success",
+          "partial",
+          "unreadable",
+          "missing_material",
+          "error"
+        ]
+      },
+      "paper_metadata": {
+        "type": "object"
+      },
+      "paper_card": {
+        "type": "object"
+      },
+      "section_notes": {
+        "type": "array"
+      },
+      "knowledge_points": {
+        "type": "array"
+      },
+      "uncertainty_and_gaps": {
+        "type": "array"
+      }
+    }
+  }
+}
